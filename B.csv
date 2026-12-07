@@ -1,0 +1,122 @@
+# SET B - Q1
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.metrics import r2_score, mean_absolute_error
+from sklearn.naive_bayes import GaussianNB
+from sklearn.svm import SVC
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+from sklearn.cluster import KMeans
+
+df_B = pd.read_csv('ML_Dataset_SetB.csv')
+print(df_B.head())
+print("Shape:", df_B.shape)
+print(df_B.info())
+print(df_B.describe())
+print("\nMissing Values:\n", df_B.isnull().sum())
+
+df_B['Satisfaction_Score'] = df_B['Satisfaction_Score'].fillna(df_B['Satisfaction_Score'].median())
+df_B['Working_Hours_Per_Week'] = df_B['Working_Hours_Per_Week'].fillna(df_B['Working_Hours_Per_Week'].median())
+df_B['Education'] = df_B['Education'].fillna(df_B['Education'].mode()[0])
+
+print(f"\nSalary_Lakh Mean: {np.mean(df_B['Salary_Lakh']):.4f}, Std: {np.std(df_B['Salary_Lakh']):.4f}")
+df_B['Projects_Per_Year'] = df_B['Projects_Completed'] / (df_B['Years_Experience'] + 1)
+
+
+# SET B - Q2
+df_B_enc = df_B.copy()
+le_B = LabelEncoder()
+df_B_enc['Gender'] = le_B.fit_transform(df_B_enc['Gender'])
+df_B_enc['Attrition'] = df_B_enc['Attrition'].map({'No': 0, 'Yes': 1})
+df_B_enc = pd.get_dummies(df_B_enc, columns=['Department', 'Education'])
+
+X_B = df_B_enc.drop(['Employee_ID', 'Attrition'], axis=1)
+y_B = df_B_enc['Attrition']
+
+X_train_B, X_test_B, y_train_B, y_test_B = train_test_split(X_B, y_B, test_size=0.2, random_state=42)
+print("Shapes:", X_train_B.shape, X_test_B.shape, y_train_B.shape, y_test_B.shape)
+
+scaler_B = StandardScaler()
+X_train_B_scaled = scaler_B.fit_transform(X_train_B)
+X_test_B_scaled = scaler_B.transform(X_test_B)
+
+
+# SET B - Q3
+X_reg_B = df_B[['Years_Experience']]
+y_reg_B = df_B['Salary_Lakh']
+Xr_tr_B, Xr_te_B, yr_tr_B, yr_te_B = train_test_split(X_reg_B, y_reg_B, test_size=0.2, random_state=42)
+
+lin_B = LinearRegression().fit(Xr_tr_B, yr_tr_B)
+pred_lin_B = lin_B.predict(Xr_te_B)
+print(f"Linear -> R2: {r2_score(yr_te_B, pred_lin_B):.4f}, MAE: {mean_absolute_error(yr_te_B, pred_lin_B):.4f}")
+
+poly_B = PolynomialFeatures(degree=2)
+Xr_tr_pB = poly_B.fit_transform(Xr_tr_B)
+Xr_te_pB = poly_B.transform(Xr_te_B)
+preg_B = LinearRegression().fit(Xr_tr_pB, yr_tr_B)
+pred_poly_B = preg_B.predict(Xr_te_pB)
+print(f"Polynomial -> R2: {r2_score(yr_te_B, pred_poly_B):.4f}, MAE: {mean_absolute_error(yr_te_B, pred_poly_B):.4f}")
+
+X_grid_B = np.linspace(X_reg_B.min().values[0], X_reg_B.max().values[0], 300).reshape(-1, 1)
+plt.figure(figsize=(8, 5))
+plt.scatter(X_reg_B, y_reg_B, color='gray', alpha=0.5, label='Actual Data')
+plt.plot(X_grid_B, lin_B.predict(X_grid_B), color='blue', label='Linear Fit')
+plt.plot(X_grid_B, preg_B.predict(poly_B.transform(X_grid_B)), color='red', label='Polynomial Fit (deg=2)')
+plt.title('Set B: Salary vs Years of Experience')
+plt.xlabel('Years of Experience')
+plt.ylabel('Salary (Lakh)')
+plt.legend()
+plt.show()
+
+
+# SET B - Q4
+nb_B = GaussianNB().fit(X_train_B_scaled, y_train_B)
+pred_nb_B = nb_B.predict(X_test_B_scaled)
+print("NB Accuracy:", accuracy_score(y_test_B, pred_nb_B))
+print("NB Confusion Matrix:\n", confusion_matrix(y_test_B, pred_nb_B))
+print("NB Classification Report:\n", classification_report(y_test_B, pred_nb_B))
+
+svc_B = SVC(kernel='rbf', random_state=42).fit(X_train_B_scaled, y_train_B)
+pred_svc_B = svc_B.predict(X_test_B_scaled)
+print("SVC Accuracy:", accuracy_score(y_test_B, pred_svc_B))
+print("SVC Confusion Matrix:\n", confusion_matrix(y_test_B, pred_svc_B))
+print("SVC Classification Report:\n", classification_report(y_test_B, pred_svc_B))
+
+
+# SET B - Q5
+cols_B = ['Years_Experience', 'Salary_Lakh', 'Satisfaction_Score']
+sc_cB = StandardScaler()
+Xc_B = sc_cB.fit_transform(df_B[cols_B])
+
+inertia_B = [KMeans(n_clusters=k, random_state=42, n_init=10).fit(Xc_B).inertia_ for k in range(1, 9)]
+plt.figure(figsize=(8, 4))
+plt.plot(range(1, 9), inertia_B, marker='o')
+plt.title('Set B: Elbow Curve')
+plt.xlabel('K')
+plt.ylabel('Inertia')
+plt.show()
+
+km_B = KMeans(n_clusters=3, random_state=42, n_init=10)
+df_B['Cluster'] = km_B.fit_predict(Xc_B)
+
+print("Cluster Counts:\n", df_B['Cluster'].value_counts().sort_index())
+print("\nCluster Means:\n", df_B.groupby('Cluster')[cols_B].mean())
+
+centroids_B = sc_cB.inverse_transform(km_B.cluster_centers_)
+plt.figure(figsize=(8, 5))
+for c in range(3):
+    sub = df_B[df_B['Cluster'] == c]
+    plt.scatter(sub['Years_Experience'], sub['Salary_Lakh'], label=f'Cluster {c}')
+plt.scatter(centroids_B[:, 0], centroids_B[:, 1], c='black', marker='X', s=200, label='Centroids')
+plt.title('Set B: Clusters (Experience vs Salary)')
+plt.xlabel('Years of Experience')
+plt.ylabel('Salary (Lakh)')
+plt.legend()
+plt.show()
+
+
+# Set B Q6: Linear R2 = 0.8020, Poly (deg 2) R2 = 0.9143 (better); SVC (RBF) better (80.00% vs 76.67%); Cluster 0: Senior, high paid, and dissatisfied, Cluster 1: Junior and low paid, Cluster 2: Senior, well paid, and highly satisfied

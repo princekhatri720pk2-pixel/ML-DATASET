@@ -1,0 +1,126 @@
+# SET A - Q1
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+df_A = pd.read_csv('ML_Dataset_SetA.csv')
+print(df_A.head())
+print("Shape:", df_A.shape)
+print(df_A.info())
+print(df_A.describe())
+print("\nMissing Values:\n", df_A.isnull().sum())
+
+df_A['Kilometers_Driven'] = df_A['Kilometers_Driven'].fillna(df_A['Kilometers_Driven'].median())
+df_A['Mileage_KMPL'] = df_A['Mileage_KMPL'].fillna(df_A['Mileage_KMPL'].median())
+df_A['Fuel_Type'] = df_A['Fuel_Type'].fillna(df_A['Fuel_Type'].mode()[0])
+
+print(f"\nPrice_Lakh Mean: {np.mean(df_A['Price_Lakh']):.4f}, Std: {np.std(df_A['Price_Lakh']):.4f}")
+df_A['Km_Per_Year'] = df_A['Kilometers_Driven'] / df_A['Age_Years']
+
+
+# SET A - Q2
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.model_selection import train_test_split
+
+df_A_enc = df_A.copy()
+le_A = LabelEncoder()
+df_A_enc['Transmission'] = le_A.fit_transform(df_A_enc['Transmission'])
+df_A_enc['Sold_Fast'] = df_A_enc['Sold_Fast'].map({'No': 0, 'Yes': 1})
+df_A_enc = pd.get_dummies(df_A_enc, columns=['Brand', 'Fuel_Type', 'Owner_Type'])
+
+X_A = df_A_enc.drop(['Car_ID', 'Sold_Fast'], axis=1)
+y_A = df_A_enc['Sold_Fast']
+
+X_train_A, X_test_A, y_train_A, y_test_A = train_test_split(X_A, y_A, test_size=0.2, random_state=42)
+print("Shapes:", X_train_A.shape, X_test_A.shape, y_train_A.shape, y_test_A.shape)
+
+scaler_A = StandardScaler()
+X_train_A_scaled = scaler_A.fit_transform(X_train_A)
+X_test_A_scaled = scaler_A.transform(X_test_A)
+
+
+# SET A - Q3
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.metrics import r2_score, mean_absolute_error
+
+X_reg_A = df_A[['Age_Years']]
+y_reg_A = df_A['Price_Lakh']
+Xr_tr_A, Xr_te_A, yr_tr_A, yr_te_A = train_test_split(X_reg_A, y_reg_A, test_size=0.2, random_state=42)
+
+lin_A = LinearRegression().fit(Xr_tr_A, yr_tr_A)
+pred_lin_A = lin_A.predict(Xr_te_A)
+print(f"Linear -> R2: {r2_score(yr_te_A, pred_lin_A):.4f}, MAE: {mean_absolute_error(yr_te_A, pred_lin_A):.4f}")
+
+poly_A = PolynomialFeatures(degree=2)
+Xr_tr_pA = poly_A.fit_transform(Xr_tr_A)
+Xr_te_pA = poly_A.transform(Xr_te_A)
+preg_A = LinearRegression().fit(Xr_tr_pA, yr_tr_A)
+pred_poly_A = preg_A.predict(Xr_te_pA)
+print(f"Polynomial -> R2: {r2_score(yr_te_A, pred_poly_A):.4f}, MAE: {mean_absolute_error(yr_te_A, pred_poly_A):.4f}")
+
+X_grid_A = np.linspace(X_reg_A.min().values[0], X_reg_A.max().values[0], 300).reshape(-1, 1)
+plt.figure(figsize=(8, 5))
+plt.scatter(X_reg_A, y_reg_A, color='gray', alpha=0.5, label='Actual Data')
+plt.plot(X_grid_A, lin_A.predict(X_grid_A), color='blue', label='Linear Fit')
+plt.plot(X_grid_A, preg_A.predict(poly_A.transform(X_grid_A)), color='red', label='Polynomial Fit (deg=2)')
+plt.title('Set A: Car Price vs Age')
+plt.xlabel('Age (Years)')
+plt.ylabel('Price (Lakh)')
+plt.legend()
+plt.show()
+
+
+# SET A - Q4
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+lr_A = LogisticRegression(random_state=42).fit(X_train_A_scaled, y_train_A)
+pred_lr_A = lr_A.predict(X_test_A_scaled)
+print("LR Accuracy:", accuracy_score(y_test_A, pred_lr_A))
+print("LR Confusion Matrix:\n", confusion_matrix(y_test_A, pred_lr_A))
+print("LR Classification Report:\n", classification_report(y_test_A, pred_lr_A))
+
+dt_A = DecisionTreeClassifier(max_depth=4, random_state=42).fit(X_train_A_scaled, y_train_A)
+pred_dt_A = dt_A.predict(X_test_A_scaled)
+print("DT Accuracy:", accuracy_score(y_test_A, pred_dt_A))
+print("DT Confusion Matrix:\n", confusion_matrix(y_test_A, pred_dt_A))
+print("DT Classification Report:\n", classification_report(y_test_A, pred_dt_A))
+
+
+# SET A - Q5
+from sklearn.cluster import KMeans
+
+cols_A = ['Age_Years', 'Kilometers_Driven', 'Price_Lakh']
+sc_cA = StandardScaler()
+Xc_A = sc_cA.fit_transform(df_A[cols_A])
+
+inertia_A = [KMeans(n_clusters=k, random_state=42, n_init=10).fit(Xc_A).inertia_ for k in range(1, 9)]
+plt.figure(figsize=(8, 4))
+plt.plot(range(1, 9), inertia_A, marker='o')
+plt.title('Set A: Elbow Curve')
+plt.xlabel('K')
+plt.ylabel('Inertia')
+plt.show()
+
+km_A = KMeans(n_clusters=3, random_state=42, n_init=10)
+df_A['Cluster'] = km_A.fit_predict(Xc_A)
+
+print("Cluster Counts:\n", df_A['Cluster'].value_counts().sort_index())
+print("\nCluster Means:\n", df_A.groupby('Cluster')[cols_A].mean())
+
+centroids_A = sc_cA.inverse_transform(km_A.cluster_centers_)
+plt.figure(figsize=(8, 5))
+for c in range(3):
+    sub = df_A[df_A['Cluster'] == c]
+    plt.scatter(sub['Age_Years'], sub['Price_Lakh'], label=f'Cluster {c}')
+plt.scatter(centroids_A[:, 0], centroids_A[:, 2], c='black', marker='X', s=200, label='Centroids')
+plt.title('Set A: Clusters (Age vs Price)')
+plt.xlabel('Age (Years)')
+plt.ylabel('Price (Lakh)')
+plt.legend()
+plt.show()
+
+
+# Set A Q6: Linear R2 = 0.7053, Poly (deg 2) R2 = 0.8088 (better); Logistic Regression better (88.33% vs 83.33%); Cluster 0: New and expensive, Cluster 1: Old and cheap, Cluster 2: Mid-age and moderately priced
